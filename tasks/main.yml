@@ -9,10 +9,6 @@
   ansible.builtin.import_tasks: install.yml
   tags: install
 
-- name: "Configure"
-  ansible.builtin.import_tasks: configure.yml
+- name: "Configure a system with ANSSI recommendations"
+  ansible.builtin.import_tasks: configure-anssi.yml
   tags: configure
-
-- name: "Service"
-  ansible.builtin.import_tasks: service.yml
-  tags: service

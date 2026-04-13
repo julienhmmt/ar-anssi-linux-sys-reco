@@ -1,0 +1,9 @@
+---
+
+- name: Update-grub
+  ansible.builtin.command: "update-grub"
+  become: true
+
+- name: Sysctl-reload
+  ansible.builtin.command: "sysctl --system"
+  become: true

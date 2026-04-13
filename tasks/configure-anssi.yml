@@ -1,0 +1,138 @@
+---
+
+- name: ANSSI R7 - activate IOMMU
+  ansible.builtin.lineinfile:
+    path: /etc/default/grub
+    regexp: "^GRUB_CMDLINE_LINUX_DEFAULT"
+    line: "GRUB_CMDLINE_LINUX_DEFAULT=quiet iommu=force"
+  notify: Update-grub
+
+- name: ANSSI R8 - kernel memory settings
+  ansible.builtin.lineinfile:
+    path: /etc/default/grub
+    regexp: "^GRUB_CMDLINE_LINUX"
+    line: >
+      GRUB_CMDLINE_LINUX="l1tf=full,force page_poison=on pti=on
+      slab_nomerge=yes slub_debug=FZP spec_store_bypass_disable=seccomp
+      spectre_v2=on mds=full,nosmt mce=0 page_alloc.shuffle=1
+      rng_core.default_quality=500"
+  notify: Update-grub
+
+- name: ANSSI R9 - kernel sysctl parameters
+  ansible.builtin.copy:
+    content: |
+      kernel.dmesg_restrict=1
+      kernel.kptr_restrict=2
+      kernel.randomize_va_space=2
+      kernel.sysrq=0
+      kernel.threads-max=16384
+      kernel.unprivileged_bpf_disabled=2
+      kernel.unprivileged_userns_clone=0
+      kernel.yama.ptrace_scope=1
+      vm.mmap_rnd_bits=28
+      vm.mmap_rnd_compat_bits=8
+    dest: /etc/sysctl.d/10-anssi-kernel.conf
+    mode: "0644"
+  notify: sysctl-reload
+
+- name: ANSSI R12 - configure ipv4 settings
+  ansible.builtin.copy:
+    content: |
+      # limit JIT dispersion, may slow down the machine.
+      net.core.bpf_jit_harden=2
+      # no routing between interfaces.
+      net.ipv4.ip_forward=0
+      # packets from 127/8 will be invalid.
+      net.ipv4.conf.all.accept_local=0
+      # refuse icmp redirects.
+      net.ipv4.conf.all.accept_redirects=0
+      net.ipv4.conf.default.accept_redirects=0
+      net.ipv4.conf.all.secure_redirects=0
+      net.ipv4.conf.default.secure_redirects=0
+      net.ipv4.conf.all.shared_media=0
+      net.ipv4.conf.default.shared_media=0
+      # Refuse source routing header information provided by the packet to determine its route.
+      net.ipv4.conf.all.accept_source_route=0
+      net.ipv4.conf.default.accept_source_route=0
+      # Prevent the Linux kernel from managing the ARP table globally. By default, it can
+      # respond to an ARP request from interface X with information from interface Y.
+      # This behavior is problematic for routers and equipment in high availability systems (VRRP...).
+      net.ipv4.conf.all.arp_filter=1
+      # Only respond to ARP solicitations if the source and destination addresses are on
+      # the same network and on the interface on which the packet was received. Note that
+      # the configuration of this option should be studied according to the use case.
+      net.ipv4.conf.all.arp_ignore=2
+      # Refuse routing of packets whose source or destination address is that of the
+      # loopback. This prohibits sending packets with source 127/8.
+      net.ipv4.conf.all.route_localnet=0
+      # Ignore gratuitous ARP solicitations. This configuration is effective against
+      # ARP poisoning attacks but only applies in association with one or more controlled
+      # ARP proxies. It can also be problematic on a network with high availability equipment (VRRP...).
+      net.ipv4.conf.all.drop_gratuitous_arp=1
+      # Verify that the source address of packets received on a given interface would
+      # have been contacted via that same interface. Otherwise, the packet is ignored.
+      # Depending on usage, the value 1 can allow extending verification to all interfaces,
+      # when the equipment is a router with dynamic route calculation. The interested reader
+      # is referred to RFC3704 for any additional information regarding this functionality.
+      net.ipv4.conf.default.rp_filter=1
+      net.ipv4.conf.all.rp_filter=1
+      # This option should only be set to 1 in the case of a router, as for these
+      # equipment sending ICMP redirects is normal behavior. A terminal equipment has no
+      # reason to receive a flow of which it is not the recipient and therefore to emit
+      # an ICMP redirect packet.
+      net.ipv4.conf.default.send_redirects=0
+      net.ipv4.conf.all.send_redirects=0
+      # Ignore responses not compliant with RFC 1122
+      net.ipv4.icmp_ignore_bogus_error_responses=1
+      # Increase the range for ephemeral ports
+      net.ipv4.ip_local_port_range=32768 65535
+      # RFC 1337
+      net.ipv4.tcp_rfc1337=1
+      # Prevent SYN flood attacks.
+      net.ipv4.tcp_syncookies=1
+    dest: /etc/sysctl.d/12-anssi-ipv4.conf
+    mode: "u=rw,g=r,o=r"
+  notify: sysctl-reload
+
+- name: R30 - Deactivate useless accounts
+  ansible.builtin.user:
+    name: "{{ item }}"
+    shell: /usr/sbin/nologin
+  loop:
+    - news
+    - backup
+    - list
+    - irc
+    - gnats
+  failed_when: false
+
+- name: R50 - rights on system files
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "/etc/passwd", mode: "0644" }
+    - { path: "/etc/group", mode: "0644" }
+    - { path: "/etc/shadow", mode: "0640" }
+    - { path: "/etc/gshadow", mode: "0640" }
+
+- name: R54 - sticky bit on temp folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    mode: "1777"
+  loop:
+    - /tmp
+    - /var/tmp
+    - /var/mail
+
+- name: R62 - deactivate useless services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop:
+    - cups
+    - avahi-daemon
+    - cups-browsed
+    - bluetooth
+  failed_when: false

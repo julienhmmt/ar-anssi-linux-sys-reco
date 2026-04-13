@@ -1,6 +1,6 @@
-# ansible-role-template
+# ANSSI linux hardening recommendations
 
-> A simple and opinionated ansible role template.
+> Ansible role for applying ANSSI hardening recommendations, both on Debian 13 and Ubuntu 24.
 
 ## Requirements
 
@@ -16,14 +16,13 @@ Variables intended to be overridden by the user.
 
 | Variable | Default | Description |
 | -------- | ------- | ----------- |
-| `ansible_role_template_manage_service` | `true` | Enables systemd service management |
-| `ansible_role_template_service_name` | `"example"` | Name of the systemd service to manage |
+| `anssi_level` | `"minimal"` | ANSSI hardening level (minimal, moderate, strict) |
 
 ## Dependencies
 
 No external dependencies. If Galaxy roles are required, list them in `meta/main.yml` **and** in a `requirements.yml` file at the root of the playbook.
 
-## Available Tags
+## Available tags
 
 | Tag | Effect |
 | --- | ----- |
@@ -31,15 +30,13 @@ No external dependencies. If Galaxy roles are required, list them in `meta/main.
 | `configure` | Only configuration tasks |
 | `service` | Only systemd service management |
 
-## Example Playbook
+## Example playbook
 
 ```yaml
 - hosts: servers
   become: true
   roles:
-    - role: ansible-role-template
-      vars:
-        ansible_role_template_manage_service: true
+    - role: ar-anssi-linux-sys-reco
 ```
 
 ## Testing
@@ -60,16 +57,15 @@ make converge      # deploys in the container
 make verify        # runs assertions
 make login         # shell in the container for debugging
 make idempotence   # verifies that a second run changes nothing
-molecule test -s no_service   # lightweight scenario without systemd
 make lint          # yamllint + ansible-lint
+molecule test -s default  # test with systemd
 ```
 
-### Molecule Scenarios
+### Molecule scenarios
 
 | Scenario | Image | Systemd | Usage |
 | -------- | ----- | ------- | ----- |
-| `default` | Debian 13 (custom build) | yes | Full test with services |
-| `no_service` | `debian:trixie-slim` | no | Quick install/configure test |
+| `default` | Debian 13 (geerlingguy) + Ubuntu 24.04 (gerlingguy) | yes | Full test with services |
 
 ### Notes on systemd in Docker
 
@@ -77,7 +73,7 @@ The `default` scenario uses a privileged-free container with `cgroupns_mode: hos
 
 ## CI
 
-The GitHub Actions pipeline (`.github/workflows/ansible.yml`) executes: lint (yamllint + ansible-lint) then molecule test on each scenario.
+The GitHub Actions pipeline (`.github/workflows/ansible.yml`) executes: lint (yamllint + ansible-lint) only.
 
 ## License
 
